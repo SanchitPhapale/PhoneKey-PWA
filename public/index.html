@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PhoneKey</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#131b2d">
+
+
+  
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #0b1020;
+      color: #f1f5ff;
+    }
+
+    main {
+      width: 100%;
+      max-width: 480px;
+      padding: 28px;
+      border: 1px solid #293752;
+      border-radius: 22px;
+      background: #141d30;
+    }
+
+    .brand { color: #83aaff; font-weight: bold; }
+    p { color: #afbdd5; line-height: 1.6; }
+
+    .panel {
+      padding: 18px;
+      margin: 20px 0;
+      border-radius: 14px;
+      background: #0b1427;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #request { background: #83aaff; color: #0b1020; }
+    #approve { background: #b9f3d0; }
+    #reject { background: #ffced1; }
+    #approve, #reject { display: none; }
+
+    #message { overflow-wrap: anywhere; }
+  </style>
+
+  
+</head>
+
+<body>
+<main>
+  <div class="brand">◈ PHONEKEY</div>
+  <h1>Smart laptop access</h1>
+  <p>Manage and test your phone-approved unlock workflow.</p>
+
+  <section class="panel">
+    <strong>My Windows Laptop</strong>
+    <p id="connection">Connecting...</p>
+    <h2 id="status">Loading...</h2>
+    <p id="requestId">No request</p>
+  </section>
+
+  <button id="request">Create demo request</button>
+  <button id="approve">Simulate approval</button>
+  <button id="reject">Reject request</button>
+
+  <p id="message" role="status"></p>
+  <p><small>Development demo only. This does not unlock Windows.</small></p>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let activeRequest = null;
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+
+    return data;
+  }
+
+  async function refresh() {
+    try {
+      const data = await api("/api/status");
+      activeRequest = data.request;
+
+      $("connection").textContent = "Server connected";
+      $("status").textContent = data.status.toUpperCase();
+      $("requestId").textContent = activeRequest
+        ? "Request ID: " + activeRequest.id
+        : "No request";
+
+      const pending = data.status === "pending";
+      $("approve").style.display = pending ? "block" : "none";
+      $("reject").style.display = pending ? "block" : "none";
+      $("request").disabled = pending;
+    } catch (error) {
+      $("connection").textContent = "Server unavailable";
+      $("message").textContent = error.message;
+    }
+  }
+
+  $("request").onclick = async () => {
+    try {
+      await api("/api/request", { method: "POST" });
+      $("message").textContent = "Demo request created.";
+      await refresh();
+    } catch (error) {
+      $("message").textContent = error.message;
+    }
+  };
+
+  async function decide(decision) {
+    if (!activeRequest) return;
+
+    try {
+      await api("/api/demo-decision", {
+        method: "POST",
+        body: JSON.stringify({
+          requestId: activeRequest.id,
+          decision
+        })
+      });
+
+      $("message").textContent =
+        "Demo " + decision + " recorded. Windows remains locked.";
+
+      await refresh();
+    } catch (error) {
+      $("message").textContent = error.message;
+    }
+  }
+
+  $("approve").onclick = () => decide("approved");
+  $("reject").onclick = () => decide("rejected");
+
+  refresh();
+  setInterval(refresh, 2000);
+
+
+  
+</script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", async () => {
+      try {
+        await navigator.serviceWorker.register("/service-worker.js");
+        console.log("PhoneKey service worker registered.");
+      } catch (error) {
+        console.error("Service worker registration failed:", error);
+      }
+    });
+  }
+</script>
+</body>
+</html>
