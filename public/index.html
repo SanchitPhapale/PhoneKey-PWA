@@ -240,82 +240,79 @@
       refresh();
       setInterval(refresh, 2000);
 
-const pairingApiBase =
-  location.hostname === "localhost" ||
-  location.hostname === "127.0.0.1"
-    ? ""
-    : API_BASE;
+      const pairingApiBase =
+        location.hostname === "localhost" || location.hostname === "127.0.0.1"
+          ? ""
+          : API_BASE;
 
-async function pairingApi(url, options = {}) {
-  const response = await fetch(`${pairingApiBase}${url}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    }
-  });
+      async function pairingApi(url, options = {}) {
+        const response = await fetch(`${pairingApiBase}${url}`, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+          },
+        });
 
-  const data = await response.json();
+        const data = await response.json();
 
-  if (!response.ok) {
-    throw new Error(data.error || "Pairing request failed.");
-  }
+        if (!response.ok) {
+          throw new Error(data.error || "Pairing request failed.");
+        }
 
-  return data;
-}
+        return data;
+      }
 
-$("startPairing").onclick = async () => {
-  $("pairingMessage").textContent = "Generating code...";
-  $("startPairing").disabled = true;
+      $("startPairing").onclick = async () => {
+        $("pairingMessage").textContent = "Generating code...";
+        $("startPairing").disabled = true;
 
-  try {
-    const data = await pairingApi("/api/pairing/start", {
-      method: "POST"
-    });
+        try {
+          const data = await pairingApi("/api/pairing/start", {
+            method: "POST",
+          });
 
-    $("pairingResult").hidden = false;
-    $("pairingCode").textContent = data.code;
-    $("pairingExpiry").textContent =
-      `Code expires in ${data.expiresInSeconds} seconds.`;
-    $("claimCode").value = "";
-    $("pairingMessage").textContent =
-      "Development code generated. Do not use for real authentication.";
-  } catch (error) {
-    $("pairingMessage").textContent = error.message;
-  } finally {
-    $("startPairing").disabled = false;
-  }
-};
+          $("pairingResult").hidden = false;
+          $("pairingCode").textContent = data.code;
+          $("pairingExpiry").textContent =
+            `Code expires in ${data.expiresInSeconds} seconds.`;
+          $("claimCode").value = "";
+          $("pairingMessage").textContent =
+            "Development code generated. Do not use for real authentication.";
+        } catch (error) {
+          $("pairingMessage").textContent = error.message;
+        } finally {
+          $("startPairing").disabled = false;
+        }
+      };
 
-$("claimPairing").onclick = async () => {
-  const code = $("claimCode").value.trim().toUpperCase();
+      $("claimPairing").onclick = async () => {
+        const code = $("claimCode").value.trim().toUpperCase();
 
-  if (!/^[A-F0-9]{10}$/.test(code)) {
-    $("pairingMessage").textContent =
-      "Enter the 10-character code shown above.";
-    return;
-  }
+        if (!/^[A-F0-9]{10}$/.test(code)) {
+          $("pairingMessage").textContent =
+            "Enter the 10-character code shown above.";
+          return;
+        }
 
-  $("claimPairing").disabled = true;
+        $("claimPairing").disabled = true;
 
-  try {
-    const data = await pairingApi("/api/pairing/claim", {
-      method: "POST",
-      body: JSON.stringify({ code })
-    });
+        try {
+          const data = await pairingApi("/api/pairing/claim", {
+            method: "POST",
+            body: JSON.stringify({ code }),
+          });
 
-    $("pairingMessage").textContent = data.message;
-    $("pairingCode").textContent = "PAIRED";
-    $("pairingExpiry").textContent =
-      "Development test completed. No device identity registered.";
-  } catch (error) {
-    $("pairingMessage").textContent = error.message;
-  } finally {
-    $("claimPairing").disabled = false;
-  }
-};
-
-
+          $("pairingMessage").textContent = data.message;
+          $("pairingCode").textContent = "PAIRED";
+          $("pairingExpiry").textContent =
+            "Development test completed. No device identity registered.";
+        } catch (error) {
+          $("pairingMessage").textContent = error.message;
+        } finally {
+          $("claimPairing").disabled = false;
+        }
+      };
     </script>
 
     <script>
