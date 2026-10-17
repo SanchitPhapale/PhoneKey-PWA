@@ -1,99 +1,253 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PhoneKey</title>
-  <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#131b2d">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PhoneKey</title>
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#131b2d" />
 
+    <style>
+      * {
+        box-sizing: border-box;
+      }
 
-  
-  <style>
-    * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        font-family: Arial, sans-serif;
+        background: #0b1020;
+        color: #f1f5ff;
+      }
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      font-family: Arial, sans-serif;
-      background: #0b1020;
-      color: #f1f5ff;
-    }
+      main {
+        width: 100%;
+        max-width: 480px;
+        padding: 28px;
+        border: 1px solid #293752;
+        border-radius: 22px;
+        background: #141d30;
+      }
 
-    main {
-      width: 100%;
-      max-width: 480px;
-      padding: 28px;
-      border: 1px solid #293752;
-      border-radius: 22px;
-      background: #141d30;
-    }
+      .brand {
+        color: #83aaff;
+        font-weight: bold;
+      }
+      p {
+        color: #afbdd5;
+        line-height: 1.6;
+      }
 
-    .brand { color: #83aaff; font-weight: bold; }
-    p { color: #afbdd5; line-height: 1.6; }
+      .panel {
+        padding: 18px;
+        margin: 20px 0;
+        border-radius: 14px;
+        background: #0b1427;
+      }
 
-    .panel {
-      padding: 18px;
-      margin: 20px 0;
-      border-radius: 14px;
-      background: #0b1427;
-    }
+      button {
+        width: 100%;
+        padding: 14px;
+        margin-top: 10px;
+        border: 0;
+        border-radius: 10px;
+        font-weight: bold;
+        cursor: pointer;
+      }
 
-    button {
-      width: 100%;
-      padding: 14px;
-      margin-top: 10px;
-      border: 0;
-      border-radius: 10px;
-      font-weight: bold;
-      cursor: pointer;
-    }
+      #request {
+        background: #83aaff;
+        color: #0b1020;
+      }
+      #approve {
+        background: #b9f3d0;
+      }
+      #reject {
+        background: #ffced1;
+      }
+      #approve,
+      #reject {
+        display: none;
+      }
 
-    #request { background: #83aaff; color: #0b1020; }
-    #approve { background: #b9f3d0; }
-    #reject { background: #ffced1; }
-    #approve, #reject { display: none; }
+      #message {
+        overflow-wrap: anywhere;
+      }
 
-    #message { overflow-wrap: anywhere; }
-  </style>
+      #startPairing {
+        background: #83aaff;
+        color: #0b1020;
+      }
 
-  
-</head>
+      #claimPairing {
+        background: #b9f3d0;
+        color: #0b1020;
+      }
 
-<body>
-<main>
-  <div class="brand">◈ PHONEKEY</div>
-  <h1>Smart laptop access</h1>
-  <p>Manage and test your phone-approved unlock workflow.</p>
+      #pairingCode {
+        text-align: center;
+        letter-spacing: 4px;
+        overflow-wrap: anywhere;
+      }
 
-  <section class="panel">
-    <strong>My Windows Laptop</strong>
-    <p id="connection">Connecting...</p>
-    <h2 id="status">Loading...</h2>
-    <p id="requestId">No request</p>
-  </section>
+      #pairingResult {
+        text-align: center;
+        padding: 12px;
+        border: 1px solid #293752;
+        border-radius: 12px;
+        margin-top: 16px;
+      }
 
-  <button id="request">Create demo request</button>
-  <button id="approve">Simulate approval</button>
-  <button id="reject">Reject request</button>
+      #pairingMessage {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
 
-  <p id="message" role="status"></p>
-  <p><small>Development demo only. This does not unlock Windows.</small></p>
-</main>
+  <body>
+    <main>
+      <div class="brand">◈ PHONEKEY</div>
+      <h1>Smart laptop access</h1>
+      <p>Manage and test your phone-approved unlock workflow.</p>
 
-<script>
-  const $ = id => document.getElementById(id);
-  let activeRequest = null;
+      <section class="panel">
+        <strong>My Windows Laptop</strong>
+        <p id="connection">Connecting...</p>
+        <h2 id="status">Loading...</h2>
+        <p id="requestId">No request</p>
+      </section>
 
+      <button id="request">Create demo request</button>
+      <button id="approve">Simulate approval</button>
+      <button id="reject">Reject request</button>
 
-const API_BASE = "https://phonekey-server-e91j.onrender.com";
+      <section class="panel" id="pairingPanel">
+        <h2>Pair a device</h2>
+        <p>Create a temporary code for development testing.</p>
 
-async function api(url, options = {}) {
-  const response = await fetch(`${API_BASE}${url}`, {
+        <button id="startPairing">Generate pairing code</button>
+
+        <div id="pairingResult" hidden>
+          <h2 id="pairingCode">----------</h2>
+          <p id="pairingExpiry">Code expires in 120 seconds.</p>
+        </div>
+
+        <label for="claimCode">Test the code</label>
+        <input
+          id="claimCode"
+          type="text"
+          maxlength="10"
+          autocomplete="off"
+          placeholder="Enter pairing code"
+          style="
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border-radius: 8px;
+          "
+        />
+
+        <button id="claimPairing">Claim pairing code</button>
+        <p id="pairingMessage" role="status"></p>
+      </section>
+
+      <p id="message" role="status"></p>
+      <p><small>Development demo only. This does not unlock Windows.</small></p>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let activeRequest = null;
+
+      const API_BASE = "https://phonekey-server-e91j.onrender.com";
+
+      async function api(url, options = {}) {
+        const response = await fetch(`${API_BASE}${url}`, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+          },
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Request failed");
+        }
+
+        return data;
+      }
+
+      async function refresh() {
+        try {
+          const data = await api("/api/status");
+          activeRequest = data.request;
+
+          $("connection").textContent = "Server connected";
+          $("status").textContent = data.status.toUpperCase();
+          $("requestId").textContent = activeRequest
+            ? "Request ID: " + activeRequest.id
+            : "No request";
+
+          const pending = data.status === "pending";
+          $("approve").style.display = pending ? "block" : "none";
+          $("reject").style.display = pending ? "block" : "none";
+          $("request").disabled = pending;
+        } catch (error) {
+          $("connection").textContent = "Server unavailable";
+          $("message").textContent = error.message;
+        }
+      }
+
+      $("request").onclick = async () => {
+        try {
+          await api("/api/request", { method: "POST" });
+          $("message").textContent = "Demo request created.";
+          await refresh();
+        } catch (error) {
+          $("message").textContent = error.message;
+        }
+      };
+
+      async function decide(decision) {
+        if (!activeRequest) return;
+
+        try {
+          await api("/api/demo-decision", {
+            method: "POST",
+            body: JSON.stringify({
+              requestId: activeRequest.id,
+              decision,
+            }),
+          });
+
+          $("message").textContent =
+            "Demo " + decision + " recorded. Windows remains locked.";
+
+          await refresh();
+        } catch (error) {
+          $("message").textContent = error.message;
+        }
+      }
+
+      $("approve").onclick = () => decide("approved");
+      $("reject").onclick = () => decide("rejected");
+
+      refresh();
+      setInterval(refresh, 2000);
+
+const pairingApiBase =
+  location.hostname === "localhost" ||
+  location.hostname === "127.0.0.1"
+    ? ""
+    : API_BASE;
+
+async function pairingApi(url, options = {}) {
+  const response = await fetch(`${pairingApiBase}${url}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -104,86 +258,77 @@ async function api(url, options = {}) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || "Request failed");
+    throw new Error(data.error || "Pairing request failed.");
   }
 
   return data;
 }
 
+$("startPairing").onclick = async () => {
+  $("pairingMessage").textContent = "Generating code...";
+  $("startPairing").disabled = true;
 
-  async function refresh() {
-    try {
-      const data = await api("/api/status");
-      activeRequest = data.request;
-
-      $("connection").textContent = "Server connected";
-      $("status").textContent = data.status.toUpperCase();
-      $("requestId").textContent = activeRequest
-        ? "Request ID: " + activeRequest.id
-        : "No request";
-
-      const pending = data.status === "pending";
-      $("approve").style.display = pending ? "block" : "none";
-      $("reject").style.display = pending ? "block" : "none";
-      $("request").disabled = pending;
-    } catch (error) {
-      $("connection").textContent = "Server unavailable";
-      $("message").textContent = error.message;
-    }
-  }
-
-  $("request").onclick = async () => {
-    try {
-      await api("/api/request", { method: "POST" });
-      $("message").textContent = "Demo request created.";
-      await refresh();
-    } catch (error) {
-      $("message").textContent = error.message;
-    }
-  };
-
-  async function decide(decision) {
-    if (!activeRequest) return;
-
-    try {
-      await api("/api/demo-decision", {
-        method: "POST",
-        body: JSON.stringify({
-          requestId: activeRequest.id,
-          decision
-        })
-      });
-
-      $("message").textContent =
-        "Demo " + decision + " recorded. Windows remains locked.";
-
-      await refresh();
-    } catch (error) {
-      $("message").textContent = error.message;
-    }
-  }
-
-  $("approve").onclick = () => decide("approved");
-  $("reject").onclick = () => decide("rejected");
-
-  refresh();
-  setInterval(refresh, 2000);
-
-
-  
-</script>
-
-<script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", async () => {
-      try {
-        await navigator.serviceWorker.register("/service-worker.js");
-        console.log("PhoneKey service worker registered.");
-      } catch (error) {
-        console.error("Service worker registration failed:", error);
-      }
+  try {
+    const data = await pairingApi("/api/pairing/start", {
+      method: "POST"
     });
+
+    $("pairingResult").hidden = false;
+    $("pairingCode").textContent = data.code;
+    $("pairingExpiry").textContent =
+      `Code expires in ${data.expiresInSeconds} seconds.`;
+    $("claimCode").value = "";
+    $("pairingMessage").textContent =
+      "Development code generated. Do not use for real authentication.";
+  } catch (error) {
+    $("pairingMessage").textContent = error.message;
+  } finally {
+    $("startPairing").disabled = false;
   }
-</script>
-</body>
+};
+
+$("claimPairing").onclick = async () => {
+  const code = $("claimCode").value.trim().toUpperCase();
+
+  if (!/^[A-F0-9]{10}$/.test(code)) {
+    $("pairingMessage").textContent =
+      "Enter the 10-character code shown above.";
+    return;
+  }
+
+  $("claimPairing").disabled = true;
+
+  try {
+    const data = await pairingApi("/api/pairing/claim", {
+      method: "POST",
+      body: JSON.stringify({ code })
+    });
+
+    $("pairingMessage").textContent = data.message;
+    $("pairingCode").textContent = "PAIRED";
+    $("pairingExpiry").textContent =
+      "Development test completed. No device identity registered.";
+  } catch (error) {
+    $("pairingMessage").textContent = error.message;
+  } finally {
+    $("claimPairing").disabled = false;
+  }
+};
+
+
+    </script>
+
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", async () => {
+          try {
+            await navigator.serviceWorker.register("/service-worker.js");
+            console.log("PhoneKey service worker registered.");
+          } catch (error) {
+            console.error("Service worker registration failed:", error);
+          }
+        });
+      }
+    </script>
+  </body>
 </html>

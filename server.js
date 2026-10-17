@@ -106,6 +106,97 @@ app.post("/api/demo-decision", (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
+
+
+/*
+ * DEVELOPMENT-ONLY pairing prototype.
+ * Do not deploy this endpoint as production authentication.
+ */
+let pendingPairing = null;
+
+app.post("/api/pairing/start", (req, res) => {
+  const now = Date.now();
+
+  // Prevent repeatedly replacing an active pairing code.
+  if (pendingPairing && now < pendingPairing.expiresAt) {
+    return res.status(409).json({
+      error: "A pairing session is already active."
+    });
+  }
+
+  const code = crypto.randomBytes(5).toString("hex").toUpperCase();
+
+  pendingPairing = {
+    id: crypto.randomUUID(),
+    code,
+    expiresAt: now + 2 * 60 * 1000,
+    attempts: 0,
+    claimed: false
+  };
+
+  res.status(201).json({
+    message: "Development pairing code created.",
+    pairingId: pendingPairing.id,
+    code: pendingPairing.code,
+    expiresInSeconds: 120,
+    mode: "development-only"
+  });
+});
+
+app.post("/api/pairing/claim", (req, res) => {
+  if (!pendingPairing || pendingPairing.claimed) {
+    return res.status(404).json({
+      error: "No active pairing session."
+    });
+  }
+
+  if (Date.now() >= pendingPairing.expiresAt) {
+    pendingPairing = null;
+
+    return res.status(410).json({
+      error: "Pairing code expired. Start a new session."
+    });
+  }
+
+  if (pendingPairing.attempts >= 5) {
+    pendingPairing = null;
+
+    return res.status(429).json({
+      error: "Too many attempts. Start a new session."
+    });
+  }
+
+  const submittedCode =
+    typeof req.body?.code === "string"
+      ? req.body.code.trim().toUpperCase()
+      : "";
+
+  if (submittedCode !== pendingPairing.code) {
+    pendingPairing.attempts += 1;
+
+    return res.status(
+      pendingPairing.attempts >= 5 ? 429 : 401
+    ).json({
+      error: pendingPairing.attempts >= 5
+        ? "Too many attempts. Start a new session."
+        : "Invalid pairing code.",
+      attemptsRemaining: 5 - pendingPairing.attempts
+    });
+  }
+
+  pendingPairing.claimed = true;
+
+  res.json({
+    message: "Development pairing code accepted.",
+    pairingId: pendingPairing.id,
+    mode: "development-only"
+  });
+
+  // The code must not be reused.
+  pendingPairing = null;
+});
+
+
   console.log(`PhoneKey server running on port ${PORT}`);
   console.log("Demo mode only; no Windows authentication.");
 });
