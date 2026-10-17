@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: "10kb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -87,7 +87,7 @@ app.post("/api/demo-decision", (req, res) => {
   });
 });
 
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`PhoneKey ready at http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`PhoneKey server running on port ${PORT}`);
   console.log("Demo mode only; no Windows authentication.");
 });
