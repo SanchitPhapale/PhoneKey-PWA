@@ -41,6 +41,29 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
+// Block development-only API routes in production.
+app.use((req, res, next) => {
+  const developmentOnlyPaths = [
+    "/api/request",
+    "/api/demo-decision",
+    "/api/pairing/start",
+    "/api/pairing/claim",
+    "/api/devices",
+  ];
+
+  const isDevelopmentOnlyRoute =
+    developmentOnlyPaths.includes(req.path) ||
+    req.path.startsWith("/api/devices/");
+
+  if (process.env.NODE_ENV === "production" && isDevelopmentOnlyRoute) {
+    return res.status(403).json({
+      error: "This development-only endpoint is disabled in production.",
+    });
+  }
+
+  next();
+});
+
 let unlockRequest = null;
 
 function updateExpiry() {
