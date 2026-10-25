@@ -154,6 +154,27 @@
         <p id="pairingMessage" role="status"></p>
       </section>
 
+      <!-- Paired Devices -->
+<section class="panel" id="devicesPanel">
+  <h2>Paired Devices</h2>
+
+  <p>
+    Devices registered with PhoneKey during development.
+  </p>
+
+  <button id="refreshDevices" type="button">
+    Refresh Devices
+  </button>
+
+  <p id="devicesCount">Registered devices: 0</p>
+
+  <div id="devicesList">
+    <p>No devices loaded yet.</p>
+  </div>
+
+  <p id="devicesMessage" role="status"></p>
+</section>
+
       <p id="message" role="status"></p>
       <p><small>Development demo only. This does not unlock Windows.</small></p>
     </main>
@@ -161,7 +182,7 @@
     <script>
       const $ = (id) => document.getElementById(id);
       let activeRequest = null;
-
+let pairingCountdownTimer = null;
       const API_BASE = "";
 
       async function api(url, options = {}) {
@@ -272,11 +293,43 @@
             method: "POST",
           });
 
-          $("pairingResult").hidden = false;
-          $("pairingCode").textContent = data.code;
-          $("pairingExpiry").textContent =
-            `Code expires in ${data.expiresInSeconds} seconds.`;
-          $("claimCode").value = "";
+         $("pairingResult").hidden = false;
+$("pairingCode").textContent = data.code;
+$("claimCode").value = "";
+$("claimPairing").disabled = false;
+// Stop any previous countdown.
+if (pairingCountdownTimer) {
+  clearInterval(pairingCountdownTimer);
+  pairingCountdownTimer = null;
+}
+
+// Start the new countdown.
+let secondsRemaining = data.expiresInSeconds;
+
+$("pairingExpiry").textContent =
+  `Code expires in ${secondsRemaining} seconds.`;
+
+pairingCountdownTimer = setInterval(() => {
+  secondsRemaining--;
+
+ if (secondsRemaining <= 0) {
+  clearInterval(pairingCountdownTimer);
+  pairingCountdownTimer = null;
+
+  $("pairingCode").textContent = "EXPIRED";
+  $("pairingExpiry").textContent =
+    "Pairing code expired. Generate a new code.";
+
+  $("claimPairing").disabled = true;
+  $("pairingMessage").textContent =
+    "This pairing code has expired. Generate a new code to continue.";
+
+  return;
+}
+
+  $("pairingExpiry").textContent =
+    `Code expires in ${secondsRemaining} seconds.`;
+}, 1000);
           $("pairingMessage").textContent =
             "Development code generated. Do not use for real authentication.";
         } catch (error) {
@@ -301,18 +354,111 @@
           const data = await pairingApi("/api/pairing/claim", {
             method: "POST",
             body: JSON.stringify({ code }),
-          });
-
-          $("pairingMessage").textContent = data.message;
-          $("pairingCode").textContent = "PAIRED";
-          $("pairingExpiry").textContent =
-            "Development test completed. No device identity registered.";
+});
+$("pairingMessage").textContent = data.message;
+// Stop the countdown because pairing succeeded.
+if (pairingCountdownTimer) {
+  clearInterval(pairingCountdownTimer);
+  pairingCountdownTimer = null;
+}
+$("pairingCode").textContent = "PAIRED";
+$("pairingExpiry").textContent =
+  "Development device record saved to MongoDB.";
         } catch (error) {
           $("pairingMessage").textContent = error.message;
         } finally {
           $("claimPairing").disabled = false;
         }
       };
+      // Load registered devices from the PhoneKey backend.
+async function loadPairedDevices() {
+  const button = $("refreshDevices");
+  const list = $("devicesList");
+  const count = $("devicesCount");
+  const message = $("devicesMessage");
+
+  button.disabled = true;
+  message.textContent = "Loading registered devices...";
+  list.replaceChildren();
+
+  try {
+    const data = await api("/api/devices");
+
+    count.textContent = `Registered devices: ${data.count}`;
+
+    if (!data.devices || data.devices.length === 0) {
+      list.textContent = "No paired devices found.";
+      message.textContent = "";
+      return;
+    }
+
+    data.devices.forEach((device) => {
+      const card = document.createElement("article");
+      card.className = "panel";
+
+      const name = document.createElement("h3");
+      name.textContent = device.deviceName;
+
+      const type = document.createElement("p");
+      type.textContent = `Device type: ${device.deviceType}`;
+
+      const pairingId = document.createElement("p");
+      pairingId.textContent = `Pairing ID: ${device.pairingId}`;
+
+      const date = document.createElement("p");
+      date.textContent = `Registered: ${
+        device.createdAt
+          ? new Date(device.createdAt).toLocaleString()
+          : "Unknown"
+      }`;
+
+      // Remove device button
+const removeButton = document.createElement("button");
+removeButton.textContent = "Remove Device";
+removeButton.type = "button";
+
+removeButton.addEventListener("click", async () => {
+  const confirmed = confirm(
+    `Are you sure you want to remove "${device.deviceName}"?`
+  );
+
+  if (!confirmed) return;
+
+  removeButton.disabled = true;
+  removeButton.textContent = "Removing...";
+
+  try {
+    const result = await api(`/api/devices/${encodeURIComponent(device._id)}`, {
+      method: "DELETE",
+    });
+
+    message.textContent = result.message;
+
+    // Reload the registered devices after removal.
+    await loadPairedDevices();
+  } catch (error) {
+    message.textContent = error.message;
+    removeButton.disabled = false;
+    removeButton.textContent = "Remove Device";
+  }
+});
+
+card.append(name, type, pairingId, date, removeButton);
+list.appendChild(card);
+    });
+
+    message.textContent = "Paired devices loaded successfully.";
+  } catch (error) {
+    count.textContent = "Registered devices: unavailable";
+    list.textContent = "Could not load paired devices.";
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("refreshDevices").addEventListener("click", loadPairedDevices);
+loadPairedDevices();
     </script>
 
     <script>
